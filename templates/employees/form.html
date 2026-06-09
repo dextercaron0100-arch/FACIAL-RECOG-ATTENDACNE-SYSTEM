@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}{{ 'Edit' if user else 'New' }} Employee{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-2xl">
+
+  <div class="flex items-center gap-3 mb-6">
+    <a href="/users" class="text-slate-400 hover:text-slate-600 transition-colors">
+      <i class="fa-solid fa-arrow-left"></i>
+    </a>
+    <div>
+      <h2 class="text-xl font-bold text-slate-800">
+        {{ 'Edit Employee' if user else 'Add New Employee' }}
+      </h2>
+      {% if user %}
+      <p class="text-slate-500 text-sm mt-0.5">{{ user.employee_id }}</p>
+      {% endif %}
+    </div>
+  </div>
+
+  {% if error %}
+  <div class="bg-red-50 border border-red-200 text-red-700 rounded-lg px-4 py-3 text-sm mb-5">
+    <i class="fa-solid fa-circle-exclamation mr-1"></i> {{ error }}
+  </div>
+  {% endif %}
+
+  <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-6">
+    <form method="POST" action="{{ '/users/' + user.id|string + '/update' if user else '/users/new' }}">
+
+      <div class="grid grid-cols-2 gap-4">
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Employee ID *</label>
+          <input type="text" name="employee_id" required value="{{ user.employee_id if user else '' }}"
+            {{ 'readonly class="bg-slate-50"' if user else '' }}
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Position</label>
+          <input type="text" name="position" value="{{ user.position or '' if user else '' }}"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">First Name *</label>
+          <input type="text" name="first_name" required value="{{ user.first_name if user else '' }}"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Last Name *</label>
+          <input type="text" name="last_name" required value="{{ user.last_name if user else '' }}"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Email</label>
+          <input type="email" name="email" value="{{ user.email or '' if user else '' }}"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Phone</label>
+          <input type="text" name="phone" value="{{ user.phone or '' if user else '' }}"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Department</label>
+          <select name="department_id"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="">— Select —</option>
+            {% for dept in departments %}
+            <option value="{{ dept.id }}" {{ 'selected' if user and user.department_id == dept.id }}>{{ dept.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Shift</label>
+          <select name="shift_id"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="">— Select —</option>
+            {% for shift in shifts %}
+            <option value="{{ shift.id }}" {{ 'selected' if user and user.shift_id == shift.id }}>
+              {{ shift.name }} ({{ shift.start_time }}–{{ shift.end_time }})
+            </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        {% if user %}
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1 uppercase tracking-wide">Status</label>
+          <select name="status"
+            class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+            <option value="active" {{ 'selected' if user.status == 'active' }}>Active</option>
+            <option value="inactive" {{ 'selected' if user.status == 'inactive' }}>Inactive</option>
+          </select>
+        </div>
+        {% endif %}
+
+      </div>
+
+      <div class="flex items-center gap-3 mt-6 pt-5 border-t border-slate-100">
+        <button type="submit"
+          class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-6 py-2.5 rounded-lg text-sm transition-colors">
+          {{ 'Save Changes' if user else 'Create & Enroll Face' }}
+        </button>
+        {% if user %}
+        <a href="/users/{{ user.id }}/enroll"
+           class="flex items-center gap-2 bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-lg text-sm font-medium transition-colors">
+          <i class="fa-solid fa-camera"></i>
+          {{ 'Re-enroll Face' if has_face else 'Enroll Face' }}
+        </a>
+        {% endif %}
+        <a href="/users" class="text-sm text-slate-400 hover:text-slate-600 ml-2 transition-colors">Cancel</a>
+      </div>
+
+    </form>
+  </div>
+
+</div>
+{% endblock %}

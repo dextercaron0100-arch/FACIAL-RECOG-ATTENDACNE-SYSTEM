@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Audit Logs{% endblock %}
+
+{% block content %}
+<div class="p-6">
+
+  <div class="mb-5">
+    <h2 class="text-xl font-bold text-slate-800">Audit Logs</h2>
+    <p class="text-slate-500 text-sm mt-0.5">{{ logs|length }} recent entries</p>
+  </div>
+
+  <div class="bg-white rounded-xl border border-slate-100 shadow-sm overflow-hidden">
+    <table class="w-full text-sm">
+      <thead class="bg-slate-50 border-b border-slate-100">
+        <tr>
+          <th class="text-left px-5 py-3 text-slate-500 font-medium">Time</th>
+          <th class="text-left px-4 py-3 text-slate-500 font-medium">Action</th>
+          <th class="text-left px-4 py-3 text-slate-500 font-medium">Entity</th>
+          <th class="text-left px-4 py-3 text-slate-500 font-medium">Description</th>
+          <th class="text-left px-4 py-3 text-slate-500 font-medium">IP</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-50">
+        {% for log in logs %}
+        <tr class="hover:bg-slate-50 transition-colors">
+          <td class="px-5 py-3 text-xs text-slate-400 whitespace-nowrap font-mono">
+            {{ log.created_at.strftime('%Y-%m-%d %H:%M:%S') }}
+          </td>
+          <td class="px-4 py-3">
+            <span class="inline-block text-xs font-mono font-semibold px-2 py-0.5 rounded
+              {% if 'DELETE' in log.action or 'DEACTIVATE' in log.action %}bg-red-50 text-red-600
+              {% elif 'CREATE' in log.action or 'ENROLL' in log.action %}bg-emerald-50 text-emerald-700
+              {% elif 'LOGIN' in log.action %}bg-blue-50 text-blue-600
+              {% elif 'CORRECT' in log.action or 'MANUAL' in log.action %}bg-purple-50 text-purple-600
+              {% else %}bg-slate-100 text-slate-600{% endif %}">
+              {{ log.action }}
+            </span>
+          </td>
+          <td class="px-4 py-3 text-xs text-slate-500">
+            {{ log.entity_type }}{% if log.entity_id %} #{{ log.entity_id }}{% endif %}
+          </td>
+          <td class="px-4 py-3 text-slate-700 max-w-xs truncate">{{ log.description }}</td>
+          <td class="px-4 py-3 text-xs text-slate-400 font-mono">{{ log.ip_address or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" class="px-5 py-10 text-center text-slate-400">No audit logs yet.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

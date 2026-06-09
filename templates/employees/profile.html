@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% block title %}{{ user.first_name }} {{ user.last_name }} — Profile{% endblock %}
+
+{% block content %}
+<div class="p-6 space-y-6">
+
+  <!-- Breadcrumb + Actions -->
+  <div class="flex items-center justify-between">
+    <div class="flex items-center gap-2 text-sm text-slate-500">
+      <a href="/users" class="hover:text-slate-700 transition-colors">Employees</a>
+      <i class="fa-solid fa-chevron-right text-xs text-slate-300"></i>
+      <span class="text-slate-800 font-medium">{{ user.first_name }} {{ user.last_name }}</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/users/{{ user.id }}/enroll"
+         class="flex items-center gap-2 border border-slate-200 hover:bg-slate-50 text-slate-700
+                text-sm font-medium px-4 py-2 rounded-xl transition-colors">
+        <i class="fa-solid fa-camera text-xs text-slate-400"></i> Enroll Face
+      </a>
+      <a href="/users/{{ user.id }}"
+         class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white
+                text-sm font-medium px-4 py-2 rounded-xl transition-colors">
+        <i class="fa-solid fa-pen text-xs"></i> Edit Employee
+      </a>
+    </div>
+  </div>
+
+  <!-- Employee info + summary cards -->
+  <div class="grid grid-cols-1 xl:grid-cols-4 gap-6">
+
+    <!-- Info card -->
+    <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-6 flex flex-col items-center text-center">
+      <!-- Avatar -->
+      <div class="w-20 h-20 rounded-2xl bg-blue-100 flex items-center justify-center
+                  text-blue-700 text-2xl font-bold mb-4 shrink-0">
+        {{ user.first_name[0] }}{{ user.last_name[0] }}
+      </div>
+
+      <h2 class="text-lg font-bold text-slate-800">
+        {{ user.first_name }} {{ user.last_name }}
+      </h2>
+      <p class="text-xs text-slate-400 mt-0.5 mb-4">{{ user.employee_id }}</p>
+
+      <!-- Status badge -->
+      <span class="px-3 py-1 rounded-full text-xs font-semibold mb-5
+                   {{ 'bg-emerald-100 text-emerald-700' if user.status == 'active' else 'bg-slate-100 text-slate-500' }}">
+        {{ user.status.title() }}
+      </span>
+
+      <div class="w-full space-y-3 text-left">
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Department</span>
+          <span class="font-medium text-slate-700">{{ user.department.name if user.department else '—' }}</span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Position</span>
+          <span class="font-medium text-slate-700">{{ user.position or '—' }}</span>
+        </div>
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Shift</span>
+          <span class="font-medium text-slate-700">{{ user.shift.name if user.shift else '—' }}</span>
+        </div>
+        {% if user.email %}
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Email</span>
+          <span class="font-medium text-slate-700 truncate max-w-[140px]">{{ user.email }}</span>
+        </div>
+        {% endif %}
+        {% if user.phone %}
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Phone</span>
+          <span class="font-medium text-slate-700">{{ user.phone }}</span>
+        </div>
+        {% endif %}
+        <div class="flex justify-between text-sm">
+          <span class="text-slate-400">Face ID</span>
+          {% if has_face %}
+          <span class="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded">
+            <i class="fa-solid fa-check text-[10px]"></i> Enrolled
+          </span>
+          {% else %}
+          <span class="text-xs font-semibold text-amber-600 bg-amber-50 px-2 py-0.5 rounded">
+            <i class="fa-solid fa-triangle-exclamation text-[10px]"></i> Not enrolled
+          </span>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- Summary stats (3 cols) -->
+    <div class="xl:col-span-3 grid grid-cols-2 md:grid-cols-4 gap-4 content-start">
+
+      <!-- Total Days -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+        <div class="w-9 h-9 bg-blue-50 rounded-xl flex items-center justify-center mb-3">
+          <i class="fa-solid fa-calendar-days text-blue-500 text-sm"></i>
+        </div>
+        <p class="text-2xl font-bold text-slate-800">{{ total }}</p>
+        <p class="text-xs text-slate-400 mt-0.5">Total Days</p>
+      </div>
+
+      <!-- Present -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+        <div class="w-9 h-9 bg-emerald-50 rounded-xl flex items-center justify-center mb-3">
+          <i class="fa-solid fa-circle-check text-emerald-500 text-sm"></i>
+        </div>
+        <p class="text-2xl font-bold text-slate-800">{{ present }}</p>
+        <p class="text-xs text-slate-400 mt-0.5">Present</p>
+      </div>
+
+      <!-- Late -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+        <div class="w-9 h-9 bg-amber-50 rounded-xl flex items-center justify-center mb-3">
+          <i class="fa-solid fa-clock text-amber-500 text-sm"></i>
+        </div>
+        <p class="text-2xl font-bold text-slate-800">{{ late }}</p>
+        <p class="text-xs text-slate-400 mt-0.5">Late Days</p>
+      </div>
+
+      <!-- Absent -->
+      <div class="bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+        <div class="w-9 h-9 bg-red-50 rounded-xl flex items-center justify-center mb-3">
+          <i class="fa-solid fa-user-xmark text-red-500 text-sm"></i>
+        </div>
+        <p class="text-2xl font-bold text-slate-800">{{ absent }}</p>
+        <p class="text-xs text-slate-400 mt-0.5">Absent</p>
+      </div>
+
+      <!-- Attendance rate card (full row) -->
+      <div class="col-span-2 md:col-span-4 bg-white rounded-2xl border border-slate-100 shadow-sm p-5">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-sm font-semibold text-slate-700">Overall Attendance Rate</span>
+          <span class="text-lg font-bold {{ 'text-emerald-600' if rate >= 80 else ('text-amber-600' if rate >= 60 else 'text-red-500') }}">
+            {{ rate }}%
+          </span>
+        </div>
+        <div class="h-2.5 bg-slate-100 rounded-full overflow-hidden">
+          <div class="h-full rounded-full transition-all
+                      {{ 'bg-emerald-500' if rate >= 80 else ('bg-amber-400' if rate >= 60 else 'bg-red-400') }}"
+               style="width:{{ rate }}%"></div>
+        </div>
+        <div class="flex gap-4 mt-3 text-xs text-slate-400">
+          <span><span class="font-semibold text-emerald-600">{{ present }}</span> present</span>
+          <span><span class="font-semibold text-amber-600">{{ late }}</span> late</span>
+          <span><span class="font-semibold text-red-500">{{ absent }}</span> absent</span>
+          <span class="ml-auto">{{ total }} total records</span>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Attendance History Table -->
+  <div class="bg-white rounded-2xl border border-slate-100 shadow-sm overflow-hidden">
+    <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100">
+      <div>
+        <h2 class="text-sm font-bold text-slate-800">Attendance History</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Complete record — most recent first</p>
+      </div>
+      <a href="/reports"
+         class="flex items-center gap-1.5 text-xs text-blue-600 hover:text-blue-800 font-semibold hover:underline transition-colors">
+        <i class="fa-solid fa-file-excel text-xs"></i> Export Report
+      </a>
+    </div>
+
+    <div class="overflow-x-auto">
+      <table class="w-full text-sm">
+        <thead>
+          <tr class="bg-slate-50 border-b border-slate-100">
+            <th class="text-left px-6 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Date</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Day</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Time In</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Time Out</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Hours</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Status</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Confidence</th>
+            <th class="text-left px-4 py-3 text-xs font-semibold text-slate-500 uppercase tracking-wide">Remarks</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-50">
+          {% for r in history %}
+          {% set hours = ((r.time_out - r.time_in).total_seconds() / 3600)|round(1) if (r.time_in and r.time_out) else None %}
+          <tr class="hover:bg-slate-50/60 transition-colors
+                     {% if r.status == 'absent' %}bg-red-50/20{% elif r.status == 'late' %}bg-amber-50/20{% endif %}">
+            <!-- Date -->
+            <td class="px-6 py-3 font-medium text-slate-800 text-xs">
+              {{ r.date.strftime('%b %d, %Y') }}
+            </td>
+            <!-- Day -->
+            <td class="px-4 py-3 text-xs text-slate-500">
+              {{ r.date.strftime('%A') }}
+            </td>
+            <!-- Time In -->
+            <td class="px-4 py-3 text-xs">
+              {% if r.time_in %}
+              <span class="font-medium text-slate-700">{{ r.time_in.strftime('%I:%M %p') }}</span>
+              {% else %}
+              <span class="text-slate-300">—</span>
+              {% endif %}
+            </td>
+            <!-- Time Out -->
+            <td class="px-4 py-3 text-xs">
+              {% if r.time_out %}
+              <span class="text-slate-600">{{ r.time_out.strftime('%I:%M %p') }}</span>
+              {% else %}
+              <span class="text-slate-300 italic">No time-out</span>
+              {% endif %}
+            </td>
+            <!-- Hours -->
+            <td class="px-4 py-3 text-xs">
+              {% if hours %}
+              <span class="font-medium text-slate-700">{{ hours }}h</span>
+              {% else %}
+              <span class="text-slate-300">—</span>
+              {% endif %}
+            </td>
+            <!-- Status -->
+            <td class="px-4 py-3">
+              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-semibold badge-{{ r.status }}">
+                {% if r.status == 'present' %}<i class="fa-solid fa-circle-check text-[10px]"></i>
+                {% elif r.status == 'late' %}<i class="fa-solid fa-clock text-[10px]"></i>
+                {% elif r.status == 'absent' %}<i class="fa-solid fa-circle-xmark text-[10px]"></i>
+                {% endif %}
+                {{ r.status.title() }}
+                {% if r.late_minutes %} ({{ r.late_minutes }}m){% endif %}
+              </span>
+            </td>
+            <!-- Confidence -->
+            <td class="px-4 py-3 text-xs">
+              {% if r.confidence_score %}
+              {% set conf = (r.confidence_score * 100)|int %}
+              <span class="font-semibold {{ 'text-emerald-600' if conf >= 90 else ('text-amber-600' if conf >= 75 else 'text-red-500') }}">
+                {{ conf }}%
+              </span>
+              {% else %}
+              <span class="text-slate-300">—</span>
+              {% endif %}
+            </td>
+            <!-- Remarks -->
+            <td class="px-4 py-3 text-xs text-slate-500">
+              {% if r.is_manual %}
+              <span class="badge-manual px-2 py-0.5 rounded text-[11px] font-medium">
+                <i class="fa-solid fa-pen text-[9px]"></i> Manual
+              </span>
+              {% if r.manual_reason %}
+              <span class="ml-1 text-slate-400">· {{ r.manual_reason }}</span>
+              {% endif %}
+              {% else %}
+              <span class="text-slate-300">—</span>
+              {% endif %}
+            </td>
+          </tr>
+          {% else %}
+          <tr>
+            <td colspan="8" class="px-6 py-16 text-center">
+              <div class="flex flex-col items-center gap-2">
+                <div class="w-14 h-14 rounded-full bg-slate-100 flex items-center justify-center">
+                  <i class="fa-solid fa-calendar-xmark text-slate-400 text-2xl"></i>
+                </div>
+                <p class="text-slate-400 text-sm font-medium">No attendance records found</p>
+                <p class="text-xs text-slate-400">
+                  This employee has not been scanned yet.
+                </p>
+                {% if not has_face %}
+                <a href="/users/{{ user.id }}/enroll"
+                   class="mt-2 text-xs text-blue-600 hover:underline font-medium">
+                  Enroll face first <i class="fa-solid fa-arrow-right text-[10px]"></i>
+                </a>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+{% endblock %}

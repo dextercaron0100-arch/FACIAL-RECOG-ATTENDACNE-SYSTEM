@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Devices{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-3xl">
+
+  <div class="flex items-center justify-between mb-6">
+    <div>
+      <h2 class="text-xl font-bold text-slate-800">Camera Devices</h2>
+      <p class="text-slate-500 text-sm mt-0.5">Monitor and manage connected cameras</p>
+    </div>
+  </div>
+
+  <!-- Add Device -->
+  <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5 mb-5">
+    <h3 class="text-sm font-semibold text-slate-700 mb-4">Add Camera Device</h3>
+    <form method="POST" action="/devices/new" class="grid grid-cols-2 gap-3">
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Device Name</label>
+        <input type="text" name="device_name" required placeholder="Main Entrance Camera"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Location</label>
+        <input type="text" name="camera_location" required placeholder="Front Door"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">Camera Index</label>
+        <input type="number" name="camera_index" value="0" min="0" max="10"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div>
+        <label class="block text-xs font-medium text-slate-600 mb-1">IP Address (optional)</label>
+        <input type="text" name="ip_address" placeholder="192.168.1.100"
+          class="w-full border border-slate-200 rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
+      </div>
+      <div class="col-span-2">
+        <button type="submit"
+          class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-5 py-2.5 rounded-lg text-sm transition-colors">
+          Add Device
+        </button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Devices List -->
+  <div class="space-y-3">
+    {% for d in devices %}
+    <div class="bg-white rounded-xl border border-slate-100 shadow-sm px-5 py-4 flex items-center justify-between">
+      <div class="flex items-center gap-4">
+        <div class="w-10 h-10 rounded-lg
+          {{ 'bg-emerald-50 text-emerald-600' if d.status == 'online' else 'bg-slate-100 text-slate-400' }}
+          flex items-center justify-center">
+          <i class="fa-solid fa-{{ 'circle-check' if d.status == 'online' else 'circle-xmark' }}"></i>
+        </div>
+        <div>
+          <p class="font-semibold text-slate-800">{{ d.device_name }}</p>
+          <p class="text-xs text-slate-400">
+            {{ d.camera_location }} · Index {{ d.camera_index }}
+            {% if d.ip_address %} · {{ d.ip_address }}{% endif %}
+          </p>
+          {% if d.last_seen_at %}
+          <p class="text-xs text-slate-300">Last seen: {{ d.last_seen_at.strftime('%Y-%m-%d %H:%M') }}</p>
+          {% endif %}
+        </div>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs px-2 py-1 rounded-full font-medium
+          {{ 'bg-emerald-50 text-emerald-600' if d.status == 'online' else 'bg-slate-100 text-slate-500' }}">
+          {{ d.status.title() }}
+        </span>
+        <button onclick="ping({{ d.id }}, this)"
+          class="text-xs bg-slate-50 border border-slate-200 hover:bg-blue-50 hover:border-blue-200 hover:text-blue-600
+                 text-slate-600 px-3 py-1.5 rounded-lg transition-colors">
+          Ping
+        </button>
+        <form method="POST" action="/devices/{{ d.id }}/delete" onsubmit="return confirm('Delete device?')">
+          <button type="submit"
+            class="text-xs bg-red-50 border border-red-100 text-red-500 hover:bg-red-100 px-3 py-1.5 rounded-lg transition-colors">
+            Delete
+          </button>
+        </form>
+      </div>
+    </div>
+    {% else %}
+    <div class="bg-white rounded-xl border border-slate-100 p-8 text-center text-slate-400 text-sm">
+      No devices added yet.
+    </div>
+    {% endfor %}
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  async function ping(id, btn) {
+    btn.textContent = '…';
+    btn.disabled = true;
+    try {
+      const r = await fetch(`/devices/${id}/ping`);
+      const d = await r.json();
+      btn.textContent = d.status === 'online' ? 'Online ✓' : 'Offline ✗';
+      setTimeout(() => { btn.textContent = 'Ping'; btn.disabled = false; }, 3000);
+      location.reload();
+    } catch {
+      btn.textContent = 'Error';
+      btn.disabled = false;
+    }
+  }
+</script>
+{% endblock %}

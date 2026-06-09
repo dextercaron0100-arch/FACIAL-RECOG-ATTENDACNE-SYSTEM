@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}HHC Attendance System{% endblock %}</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+  <style>
+    .badge-present  { background:#dcfce7; color:#166534; }
+    .badge-late     { background:#fef9c3; color:#854d0e; }
+    .badge-early_out { background:#ffedd5; color:#9a3412; }
+    .badge-absent   { background:#fee2e2; color:#991b1b; }
+    .badge-half_day { background:#e0e7ff; color:#3730a3; }
+    .badge-leave    { background:#dbeafe; color:#1e40af; }
+    .badge-manual   { background:#f1f5f9; color:#475569; }
+    ::-webkit-scrollbar { width:5px; height:5px; }
+    ::-webkit-scrollbar-track { background:transparent; }
+    ::-webkit-scrollbar-thumb { background:#334155; border-radius:3px; }
+    .nav-section { font-size:10px; font-weight:700; letter-spacing:.08em;
+                   text-transform:uppercase; color:#475569; padding:0 12px; margin:16px 0 4px; }
+  </style>
+  {% block head %}{% endblock %}
+</head>
+<body class="bg-[#F8FAFC] text-slate-800 antialiased">
+
+<div class="flex h-screen overflow-hidden">
+
+  <!-- ── Sidebar ──────────────────────────────────────────────────────────── -->
+  <aside class="w-64 bg-[#0F172A] flex flex-col shrink-0">
+
+    <!-- Logo -->
+    <div class="flex items-center gap-3 px-5 py-[18px] border-b border-white/5">
+      <div class="w-9 h-9 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shrink-0">
+        <i class="fa-solid fa-camera-retro text-white text-sm"></i>
+      </div>
+      <div class="overflow-hidden">
+        <p class="text-white font-bold text-sm leading-tight">HHC</p>
+        <p class="text-slate-500 text-[11px]">Attendance System</p>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav class="flex-1 px-2 py-3 overflow-y-auto">
+
+      {# Macro for a single nav link #}
+      {% macro nav_link(href, icon, label, exact=False) %}
+        {% if exact %}
+          {% set active = (request.url.path == href) %}
+        {% else %}
+          {% set active = request.url.path.startswith(href) %}
+        {% endif %}
+        <a href="{{ href }}"
+           class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-all duration-150 group
+                  {{ 'bg-blue-600 text-white shadow-md' if active else 'text-slate-400 hover:bg-white/5 hover:text-white' }}">
+          <i class="fa-solid {{ icon }} w-4 text-center text-sm shrink-0
+                    {{ '' if active else 'group-hover:text-blue-400' }}"></i>
+          <span class="truncate">{{ label }}</span>
+          {% if active %}
+            <span class="ml-auto w-1.5 h-1.5 rounded-full bg-white/50 shrink-0"></span>
+          {% endif %}
+        </a>
+      {% endmacro %}
+
+      <p class="nav-section">Overview</p>
+      {{ nav_link('/dashboard', 'fa-gauge-high', 'Dashboard', exact=True) }}
+
+      <p class="nav-section">Monitoring</p>
+      {{ nav_link('/face/scan', 'fa-video', 'Live Attendance') }}
+
+      <p class="nav-section">Employees</p>
+      {{ nav_link('/users', 'fa-users', 'Employees') }}
+      {{ nav_link('/departments', 'fa-building', 'Departments') }}
+      {{ nav_link('/shifts', 'fa-clock', 'Shifts &amp; Schedules') }}
+
+      <p class="nav-section">Management</p>
+      {{ nav_link('/attendance', 'fa-calendar-check', 'Late / Absences') }}
+      {{ nav_link('/leave-requests', 'fa-calendar-xmark', 'Leave Requests') }}
+      {{ nav_link('/reports', 'fa-chart-bar', 'Reports') }}
+
+      <p class="nav-section">Recognition</p>
+      {{ nav_link('/face/logs', 'fa-face-viewfinder', 'Face Recognition Logs') }}
+
+      <p class="nav-section">System</p>
+      {{ nav_link('/audit-logs', 'fa-clock-rotate-left', 'Audit Logs') }}
+      {{ nav_link('/settings', 'fa-gear', 'Settings') }}
+
+    </nav>
+
+    <!-- Admin profile -->
+    <div class="px-4 py-4 border-t border-white/5">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold shrink-0">
+          {{ current_admin.username[0]|upper }}
+        </div>
+        <div class="overflow-hidden">
+          <p class="text-white text-sm font-semibold truncate">{{ current_admin.username }}</p>
+          <p class="text-slate-500 text-[11px]">{{ 'Super Admin' if current_admin.is_superadmin else 'Admin' }}</p>
+        </div>
+      </div>
+      <a href="/auth/logout"
+         class="flex items-center gap-2 text-xs text-slate-500 hover:text-red-400 transition-colors">
+        <i class="fa-solid fa-right-from-bracket text-xs"></i> Sign Out
+      </a>
+    </div>
+  </aside>
+
+  <!-- ── Main area ─────────────────────────────────────────────────────────── -->
+  <div class="flex-1 flex flex-col overflow-hidden">
+
+    <!-- Top bar -->
+    <header class="h-14 bg-white border-b border-slate-200 flex items-center px-6 gap-4 shrink-0">
+      <!-- Search -->
+      <form action="/users" method="get" class="flex-1 max-w-sm">
+        <div class="relative">
+          <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+          <input name="search" type="text" placeholder="Search employee…"
+                 class="w-full pl-8 pr-4 py-2 text-sm bg-slate-50 border border-slate-200 rounded-lg
+                        focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-400 transition-colors">
+        </div>
+      </form>
+
+      {% block topbar_actions %}{% endblock %}
+
+      <div class="flex-1"></div>
+
+      <!-- Notification bell -->
+      <button class="relative w-9 h-9 flex items-center justify-center text-slate-500 hover:text-slate-700
+                     hover:bg-slate-100 rounded-lg transition-colors">
+        <i class="fa-solid fa-bell text-sm"></i>
+      </button>
+
+      <!-- Divider -->
+      <div class="w-px h-6 bg-slate-200"></div>
+
+      <!-- User -->
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white text-xs font-bold">
+          {{ current_admin.username[0]|upper }}
+        </div>
+        <span class="text-sm font-medium text-slate-700">{{ current_admin.username }}</span>
+      </div>
+    </header>
+
+    <!-- Page content -->
+    <main class="flex-1 overflow-auto">
+      {% block content %}{% endblock %}
+    </main>
+
+  </div>
+</div>
+
+{% block scripts %}{% endblock %}
+</body>
+</html>

@@ -1,0 +1,41 @@
+# Web framework
+fastapi==0.104.1
+uvicorn[standard]==0.24.0
+jinja2==3.1.2
+python-multipart==0.0.6
+aiofiles==23.2.1
+
+# Database
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+
+# Auth / Security
+python-jose[cryptography]==3.3.0
+passlib[bcrypt]==1.7.4
+
+# Face Recognition — choose ONE block below
+# ─────────────────────────────────────────
+# Option A: face_recognition (dlib-based, easier on Linux/macOS)
+face-recognition==1.3.0
+# Requires: cmake + dlib. Install dlib first: pip install dlib
+# On Windows: pip install cmake && pip install dlib-bin (unofficial wheel)
+
+# Option B: InsightFace (ONNX, pip-installable everywhere)
+# insightface==0.7.3
+# onnxruntime==1.16.3
+# ─────────────────────────────────────────
+
+# Computer Vision
+opencv-python==4.8.1.78
+numpy==1.24.4
+
+# Reports
+pandas==2.1.3
+openpyxl==3.1.2
+
+# Config
+pydantic-settings==2.1.0
+python-dotenv==1.0.0
+
+# WebSockets (included in uvicorn[standard] but explicit for clarity)
+websockets==12.0

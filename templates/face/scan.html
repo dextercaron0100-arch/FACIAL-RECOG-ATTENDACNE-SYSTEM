@@ -1,0 +1,322 @@
+{% extends "base.html" %}
+{% block title %}Live Camera Scan{% endblock %}
+
+{% block content %}
+<div class="p-6">
+
+  <!-- Header + Toggle -->
+  <div class="flex items-center justify-between mb-5">
+    <div>
+      <h2 class="text-xl font-bold text-slate-800">Live Camera — Attendance Scan</h2>
+      <p class="text-slate-500 text-sm mt-0.5">Faces are recognized automatically and attendance is recorded.</p>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <!-- Live Clock -->
+      <div class="text-right">
+        <p id="live-time" class="text-2xl font-bold text-slate-800 tabular-nums tracking-tight">--:--:--</p>
+        <p id="live-date" class="text-xs text-slate-400"></p>
+      </div>
+
+      <!-- Camera Toggle Button -->
+      <button id="toggle-btn" onclick="toggleCamera()"
+      class="flex items-center gap-2.5 px-5 py-2.5 rounded-xl font-semibold text-sm transition-all duration-200
+             bg-slate-600 hover:bg-slate-700 text-white shadow-sm">
+      <span id="toggle-icon" class="relative flex h-3 w-3">
+        <span class="relative inline-flex rounded-full h-3 w-3 bg-slate-400"></span>
+      </span>
+      <span id="toggle-label">Camera OFF</span>
+    </button>
+    </div><!-- end flex gap-3 -->
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+
+    <!-- Camera Feed -->
+    <div class="lg:col-span-2 bg-slate-900 rounded-xl overflow-hidden relative" style="min-height:420px">
+
+      <!-- Live feed -->
+      <img id="camera-feed" src=""
+           class="hidden w-full h-full object-contain"
+           onerror="handleCamError()">
+
+      <!-- Camera OFF placeholder (visible by default) -->
+      <div id="cam-off" class="absolute inset-0 flex flex-col items-center justify-center text-white bg-slate-900">
+        <div class="w-20 h-20 rounded-full bg-slate-800 flex items-center justify-center mb-4">
+          <i class="fa-solid fa-video-slash text-3xl text-slate-500"></i>
+        </div>
+        <p class="text-slate-300 font-medium">Camera is off</p>
+        <p class="text-slate-500 text-sm mt-1">Click the toggle to start scanning</p>
+      </div>
+
+      <!-- Camera error placeholder -->
+      <div id="cam-error" class="hidden absolute inset-0 flex flex-col items-center justify-center text-white bg-slate-900">
+        <i class="fa-solid fa-triangle-exclamation text-4xl text-amber-500 mb-3"></i>
+        <p class="text-slate-300 text-sm">Camera unavailable</p>
+        <button onclick="retryCamera()"
+          class="mt-3 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition-colors">
+          Retry
+        </button>
+      </div>
+
+      <!-- Live scanning badge (top-left) -->
+      <div id="scan-badge"
+           class="absolute top-4 left-4 bg-black/60 text-white text-xs px-3 py-1.5 rounded-full
+                  flex items-center gap-2 hidden">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Scanning…</span>
+      </div>
+
+      <!-- Camera OFF badge (top-left, visible by default) -->
+      <div id="off-badge"
+           class="absolute top-4 left-4 bg-black/60 text-slate-400 text-xs px-3 py-1.5 rounded-full
+                  flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-slate-500"></span>
+        <span>Camera off</span>
+      </div>
+    </div>
+
+    <!-- Right Panel -->
+    <div class="flex flex-col gap-4">
+
+      <!-- Camera status card -->
+      <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Camera Status</h3>
+          <span id="status-dot-label"
+                class="text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500">
+            Stopped
+          </span>
+        </div>
+        <p id="status-description" class="text-xs text-slate-400 mt-1">
+          Camera is off. Toggle to resume scanning.
+        </p>
+      </div>
+
+      <!-- Recognition Status -->
+      <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
+        <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-3">Recognition Status</h3>
+        <div id="status-idle" class="text-center py-4">
+          <i class="fa-solid fa-user text-4xl text-slate-200 mb-2"></i>
+          <p class="text-sm text-slate-400">Waiting for face…</p>
+        </div>
+        <div id="status-recognized" class="hidden">
+          <div class="flex items-center gap-3 mb-3">
+            <div id="rec-avatar"
+                 class="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center text-lg font-bold text-blue-700">
+              ?
+            </div>
+            <div>
+              <p id="rec-name" class="font-semibold text-slate-800">—</p>
+              <p id="rec-conf" class="text-xs text-slate-400">—</p>
+            </div>
+          </div>
+          <div id="rec-msg" class="text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">—</div>
+        </div>
+      </div>
+
+      <!-- Log -->
+      <div class="bg-white rounded-xl border border-slate-100 shadow-sm flex-1 flex flex-col">
+        <div class="px-4 py-3 border-b border-slate-50 flex items-center justify-between">
+          <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide">Recent Recognitions</h3>
+          <button onclick="clearLog()" class="text-xs text-slate-400 hover:text-red-400 transition-colors">Clear</button>
+        </div>
+        <ul id="log-list" class="flex-1 overflow-y-auto divide-y divide-slate-50 max-h-64"></ul>
+      </div>
+
+      <!-- Liveness -->
+      <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-4">
+        <h3 class="text-xs font-semibold text-slate-500 uppercase tracking-wide mb-2">Liveness Check</h3>
+        <div id="liveness-ok"   class="hidden text-emerald-600 text-sm"><i class="fa-solid fa-shield-check mr-1"></i> Live face detected</div>
+        <div id="liveness-fail" class="hidden text-red-500 text-sm"><i class="fa-solid fa-shield-xmark mr-1"></i> Spoofing suspected</div>
+        <div id="liveness-idle" class="text-slate-400 text-sm"><i class="fa-solid fa-shield mr-1"></i> Waiting…</div>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const WS_URL = (location.protocol === 'https:' ? 'wss' : 'ws') + '://' + location.host + '/face/ws/scan';
+  let ws = null;
+  let cameraOn = false;
+
+  // ── Toggle ────────────────────────────────────────────────────────────────
+  function toggleCamera() {
+    if (cameraOn) {
+      stopCamera();
+    } else {
+      startCamera();
+    }
+  }
+
+  function startCamera() {
+    cameraOn = true;
+
+    // Show feed, hide placeholders
+    document.getElementById('camera-feed').src = '/face/stream/0?t=' + Date.now();
+    document.getElementById('camera-feed').classList.remove('hidden');
+    document.getElementById('cam-off').classList.add('hidden');
+    document.getElementById('cam-error').classList.add('hidden');
+
+    // Badges
+    document.getElementById('scan-badge').classList.remove('hidden');
+    document.getElementById('off-badge').classList.add('hidden');
+
+    // Toggle button → green ON state
+    const btn = document.getElementById('toggle-btn');
+    btn.className = btn.className.replace('bg-slate-600 hover:bg-slate-700', 'bg-emerald-600 hover:bg-emerald-700');
+    document.getElementById('toggle-icon').innerHTML = `
+      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
+      <span class="relative inline-flex rounded-full h-3 w-3 bg-white"></span>`;
+    document.getElementById('toggle-label').textContent = 'Camera ON';
+
+    // Status card
+    document.getElementById('status-dot-label').className =
+      'text-xs font-medium px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700';
+    document.getElementById('status-dot-label').textContent = 'Active';
+    document.getElementById('status-description').textContent = 'Camera is live and scanning for faces.';
+
+    // Reconnect WebSocket
+    connectWS();
+  }
+
+  function stopCamera() {
+    cameraOn = false;
+
+    // Disconnect WebSocket
+    if (ws) { ws.onclose = null; ws.close(); ws = null; }
+
+    // Stop MJPEG stream — clearing src stops the browser from fetching
+    const feed = document.getElementById('camera-feed');
+    feed.src = '';
+    feed.classList.add('hidden');
+
+    // Show OFF placeholder
+    document.getElementById('cam-off').classList.remove('hidden');
+    document.getElementById('cam-error').classList.add('hidden');
+
+    // Badges
+    document.getElementById('scan-badge').classList.add('hidden');
+    document.getElementById('off-badge').classList.remove('hidden');
+
+    // Toggle button → grey OFF state
+    const btn = document.getElementById('toggle-btn');
+    btn.className = btn.className.replace('bg-emerald-600 hover:bg-emerald-700', 'bg-slate-600 hover:bg-slate-700');
+    document.getElementById('toggle-icon').innerHTML =
+      `<span class="relative inline-flex rounded-full h-3 w-3 bg-slate-400"></span>`;
+    document.getElementById('toggle-label').textContent = 'Camera OFF';
+
+    // Status card
+    document.getElementById('status-dot-label').className =
+      'text-xs font-medium px-2 py-0.5 rounded-full bg-slate-100 text-slate-500';
+    document.getElementById('status-dot-label').textContent = 'Stopped';
+    document.getElementById('status-description').textContent = 'Camera is off. Toggle to resume scanning.';
+
+    // Reset recognition panel
+    document.getElementById('status-idle').classList.remove('hidden');
+    document.getElementById('status-recognized').classList.add('hidden');
+    document.getElementById('liveness-ok').classList.add('hidden');
+    document.getElementById('liveness-fail').classList.add('hidden');
+    document.getElementById('liveness-idle').classList.remove('hidden');
+  }
+
+  function handleCamError() {
+    document.getElementById('camera-feed').classList.add('hidden');
+    document.getElementById('cam-error').classList.remove('hidden');
+    document.getElementById('scan-badge').classList.add('hidden');
+  }
+
+  function retryCamera() {
+    document.getElementById('cam-error').classList.add('hidden');
+    document.getElementById('camera-feed').classList.remove('hidden');
+    document.getElementById('camera-feed').src = '/face/stream/0?t=' + Date.now();
+    document.getElementById('scan-badge').classList.remove('hidden');
+  }
+
+  // ── WebSocket ─────────────────────────────────────────────────────────────
+  function connectWS() {
+    if (!cameraOn) return;
+    ws = new WebSocket(WS_URL);
+
+    ws.onopen = () => {
+      document.getElementById('scan-badge').classList.remove('hidden');
+    };
+
+    ws.onmessage = (e) => {
+      if (!cameraOn) return;
+      updateUI(JSON.parse(e.data));
+    };
+
+    ws.onclose = () => {
+      document.getElementById('scan-badge').classList.add('hidden');
+      if (cameraOn) setTimeout(connectWS, 3000); // auto-reconnect only when ON
+    };
+
+    ws.onerror = () => ws.close();
+  }
+
+  // ── UI Updates ────────────────────────────────────────────────────────────
+  function updateUI(d) {
+    document.getElementById('liveness-ok').classList.toggle('hidden', !d.liveness);
+    document.getElementById('liveness-fail').classList.toggle('hidden', d.liveness || !d.detected);
+    document.getElementById('liveness-idle').classList.toggle('hidden', d.detected);
+
+    if (d.detected && d.user_id) {
+      document.getElementById('status-idle').classList.add('hidden');
+      document.getElementById('status-recognized').classList.remove('hidden');
+
+      const initials = (d.user_name || '?').split(' ').map(w => w[0]).join('').toUpperCase();
+      document.getElementById('rec-avatar').textContent = initials;
+      document.getElementById('rec-name').textContent = d.user_name || 'User #' + d.user_id;
+      document.getElementById('rec-conf').textContent = 'Confidence: ' + Math.round(d.confidence * 100) + '%';
+
+      if (d.attendance_recorded) {
+        document.getElementById('rec-msg').textContent = d.message || 'Attendance recorded';
+        addLog(d.user_name, d.message, 'success');
+      } else if (d.message) {
+        document.getElementById('rec-msg').textContent = d.message;
+      }
+    } else {
+      document.getElementById('status-idle').classList.remove('hidden');
+      document.getElementById('status-recognized').classList.add('hidden');
+    }
+  }
+
+  function addLog(name, msg, type) {
+    const li = document.createElement('li');
+    const now = new Date().toLocaleTimeString();
+    li.className = 'flex items-start gap-3 px-4 py-2.5 text-sm';
+    li.innerHTML = `
+      <span class="mt-0.5 w-2 h-2 rounded-full shrink-0 ${type === 'success' ? 'bg-emerald-400' : 'bg-amber-400'}"></span>
+      <div class="min-w-0">
+        <p class="font-medium text-slate-700 truncate">${name}</p>
+        <p class="text-xs text-slate-400">${msg} · ${now}</p>
+      </div>`;
+    const list = document.getElementById('log-list');
+    list.prepend(li);
+    if (list.children.length > 20) list.lastChild.remove();
+  }
+
+  function clearLog() {
+    document.getElementById('log-list').innerHTML = '';
+  }
+
+  // Camera starts only when user clicks the toggle — do NOT auto-start.
+
+  // ── Live Clock ────────────────────────────────────────────────────────────
+  function updateClock() {
+    const now = new Date();
+    document.getElementById('live-time').textContent = now.toLocaleTimeString('en-US', {
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true
+    });
+    document.getElementById('live-date').textContent = now.toLocaleDateString('en-US', {
+      weekday: 'long', year: 'numeric', month: 'long', day: 'numeric'
+    });
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+</script>
+{% endblock %}

@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}Enroll Face — {{ user.first_name }} {{ user.last_name }}{% endblock %}
+
+{% block content %}
+<div class="p-6 max-w-2xl">
+
+  <div class="flex items-center gap-3 mb-6">
+    <a href="/users/{{ user.id }}" class="text-slate-400 hover:text-slate-600 transition-colors">
+      <i class="fa-solid fa-arrow-left"></i>
+    </a>
+    <div>
+      <h2 class="text-xl font-bold text-slate-800">Face Enrollment</h2>
+      <p class="text-slate-500 text-sm">{{ user.first_name }} {{ user.last_name }} ({{ user.employee_id }})</p>
+    </div>
+  </div>
+
+  {% if has_face %}
+  <div class="bg-amber-50 border border-amber-200 text-amber-800 rounded-lg px-4 py-3 text-sm mb-4">
+    <i class="fa-solid fa-triangle-exclamation mr-1"></i>
+    This employee already has a face profile. Enrolling a new one will replace it.
+  </div>
+  {% endif %}
+
+  <!-- Camera -->
+  <div class="bg-white rounded-xl border border-slate-100 shadow-sm p-5 mb-4">
+    <div class="relative rounded-xl overflow-hidden bg-slate-900" style="height:360px">
+
+      <!-- Live MJPEG feed from server (no browser camera needed) -->
+      <img id="camera-feed" src="" class="hidden w-full h-full object-contain" onerror="handleCamError()">
+
+      <!-- Success overlay -->
+      <div id="overlay" class="absolute inset-0 flex flex-col items-center justify-center text-white hidden bg-black/70">
+        <i class="fa-solid fa-circle-check text-5xl text-emerald-400 mb-3"></i>
+        <p class="font-semibold text-lg" id="overlay-msg">Face Enrolled!</p>
+      </div>
+
+      <!-- Camera error overlay -->
+      <div id="cam-error" class="hidden absolute inset-0 flex flex-col items-center justify-center text-slate-400">
+        <i class="fa-solid fa-triangle-exclamation text-4xl text-amber-500 mb-3"></i>
+        <p class="text-sm">Could not open camera</p>
+        <button onclick="startFeed()"
+          class="mt-3 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg text-sm transition-colors">
+          Retry
+        </button>
+      </div>
+
+      <!-- Idle placeholder -->
+      <div id="idle-placeholder" class="absolute inset-0 flex flex-col items-center justify-center text-slate-500">
+        <i class="fa-solid fa-camera text-5xl text-slate-700 mb-3"></i>
+        <p class="text-sm">Click <strong class="text-white">Start Camera</strong> to preview</p>
+      </div>
+
+      <!-- Live badge -->
+      <div id="live-badge" class="hidden absolute top-4 left-4 bg-black/60 text-white text-xs px-3 py-1.5 rounded-full flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Live</span>
+      </div>
+    </div>
+
+    <div id="status-bar" class="mt-3 text-center text-sm text-slate-500">
+      Click <strong>Start Camera</strong> to preview the live feed
+    </div>
+
+    <div class="flex items-center justify-center gap-3 mt-4">
+      <button id="btn-start" onclick="startFeed()"
+        class="flex items-center gap-2 bg-slate-700 hover:bg-slate-800 text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
+        <i class="fa-solid fa-video"></i> Start Camera
+      </button>
+      <button id="btn-capture" onclick="captureAndEnroll()" disabled
+        class="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-40 disabled:cursor-not-allowed
+               text-white px-5 py-2.5 rounded-lg text-sm font-medium transition-colors">
+        <i class="fa-solid fa-camera"></i> Capture & Enroll
+      </button>
+    </div>
+  </div>
+
+  <!-- Instructions -->
+  <div class="bg-slate-50 rounded-xl border border-slate-100 p-4">
+    <h4 class="text-xs font-semibold text-slate-600 uppercase tracking-wide mb-2">Instructions</h4>
+    <ul class="text-sm text-slate-500 space-y-1 list-disc list-inside">
+      <li>Ensure good lighting — face should be well-lit from the front</li>
+      <li>Look directly at the camera and keep face centered</li>
+      <li>Remove glasses or face coverings for best results</li>
+      <li>Only one person should be in the frame</li>
+    </ul>
+  </div>
+
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const btnStart   = document.getElementById('btn-start');
+  const btnCapture = document.getElementById('btn-capture');
+  const feed       = document.getElementById('camera-feed');
+
+  function setStatus(msg, type = '') {
+    const bar = document.getElementById('status-bar');
+    const colors = { error: 'text-red-500', success: 'text-emerald-600' };
+    bar.className = 'mt-3 text-center text-sm ' + (colors[type] || 'text-slate-500');
+    bar.textContent = msg;
+  }
+
+  function handleCamError() {
+    feed.classList.add('hidden');
+    document.getElementById('live-badge').classList.add('hidden');
+    document.getElementById('cam-error').classList.remove('hidden');
+    btnCapture.disabled = true;
+    setStatus('Camera unavailable — click Retry', 'error');
+  }
+
+  function startFeed() {
+    document.getElementById('idle-placeholder').classList.add('hidden');
+    document.getElementById('cam-error').classList.add('hidden');
+    btnStart.disabled = true;
+    setStatus('Starting camera…');
+
+    feed.src = '/face/stream/0?t=' + Date.now();
+    feed.classList.remove('hidden');
+
+    feed.onload = () => {
+      document.getElementById('live-badge').classList.remove('hidden');
+      btnCapture.disabled = false;
+      btnStart.disabled = false;
+      btnStart.classList.add('hidden');
+      setStatus('Camera ready — position your face and click Capture & Enroll.');
+    };
+  }
+
+  async function captureAndEnroll() {
+    btnCapture.disabled = true;
+    setStatus('Capturing and processing face…');
+
+    try {
+      const res  = await fetch('/face/enroll-from-camera/{{ user.id }}', { method: 'POST' });
+      const data = await res.json();
+
+      if (data.success) {
+        document.getElementById('overlay').classList.remove('hidden');
+        document.getElementById('overlay-msg').textContent = data.message;
+        setStatus('Success! Redirecting…', 'success');
+        setTimeout(() => window.location.href = '/users/{{ user.id }}', 1800);
+      } else {
+        setStatus(data.message, 'error');
+        btnCapture.disabled = false;
+      }
+    } catch (e) {
+      setStatus('Network error: ' + e.message, 'error');
+      btnCapture.disabled = false;
+    }
+  }
+</script>
+{% endblock %}
